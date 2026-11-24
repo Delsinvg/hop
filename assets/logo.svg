@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 96" width="250" height="96" role="img" aria-label="hop">
+  <style>
+    .ink { fill: none; stroke: #1f2328; }
+    .ink-fill { fill: #1f2328; }
+    .green { fill: none; stroke: #448c27; }
+    .green-fill { fill: #448c27; }
+    .dim { fill: #1f2328; opacity: .35; }
+    @media (prefers-color-scheme: dark) {
+      .ink { stroke: #e6edf3; }
+      .ink-fill { fill: #e6edf3; }
+      .green { stroke: #95cb82; }
+      .green-fill { fill: #95cb82; }
+      .dim { fill: #e6edf3; }
+    }
+  </style>
+  <rect class="ink" x="6" y="54" width="28" height="34" rx="5" stroke-width="4"/>
+  <rect class="dim" x="12" y="62" width="16" height="5" rx="2.5"/>
+  <rect class="dim" x="12" y="73" width="10" height="5" rx="2.5"/>
+  <rect class="ink" x="64" y="54" width="28" height="34" rx="5" stroke-width="4"/>
+  <rect class="dim" x="70" y="62" width="16" height="5" rx="2.5"/>
+  <rect class="dim" x="70" y="73" width="10" height="5" rx="2.5"/>
+  <path class="green" d="M20 46 Q49 -6 78 46" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>
+  <circle class="green-fill" cx="78" cy="44" r="6"/>
+  <text class="ink-fill" x="110" y="70" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="58" font-weight="700" letter-spacing="-1">hop</text>
+</svg>
