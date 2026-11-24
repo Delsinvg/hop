@@ -1,9 +1,11 @@
 use std::fmt;
 
 use crate::config::{Profile, Settings};
+use crate::picker;
+use crate::search;
+use crate::ssh_config::Host;
 
 type NamedProfile<'s> = (&'s str, &'s Profile);
-use crate::ssh_config::Host;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Choice<'a> {
@@ -63,6 +65,11 @@ pub fn choose<'a>(
             None => NothingToPick::NoHosts,
         });
     }
+    if !query.is_empty()
+        && let [only_match] = search::literal_matches(&query, &picker::labels(&in_profile))[..]
+    {
+        return Ok(Choice::Connect(in_profile[only_match]));
+    }
     Ok(Choice::Pick {
         hosts: in_profile,
         filter: query,
@@ -108,12 +115,13 @@ mod tests {
         hosts = ["nothing-*"]
     "#;
 
-    const HOSTS: [&str; 5] = [
+    const HOSTS: [&str; 6] = [
         "nas",
         "github.com",
         "garden",
         "legacy-web01",
         "web-01.dev.acme.internal",
+        "api-01.dev.acme.internal",
     ];
 
     fn hosts() -> Vec<Host> {
@@ -161,7 +169,13 @@ mod tests {
 
         assert_eq!(
             offered,
-            vec!["nas", "garden", "legacy-web01", "web-01.dev.acme.internal"]
+            vec![
+                "nas",
+                "garden",
+                "legacy-web01",
+                "web-01.dev.acme.internal",
+                "api-01.dev.acme.internal"
+            ]
         );
         assert_eq!(filter, "");
     }
@@ -177,7 +191,14 @@ mod tests {
     fn words_after_the_profile_start_the_filter() {
         let (offered, filter) = choose_with(CONFIG, "acme dev master", false).unwrap();
 
-        assert_eq!(offered, vec!["legacy-web01", "web-01.dev.acme.internal"]);
+        assert_eq!(
+            offered,
+            vec![
+                "legacy-web01",
+                "web-01.dev.acme.internal",
+                "api-01.dev.acme.internal"
+            ]
+        );
         assert_eq!(filter, "dev master");
     }
 
@@ -185,7 +206,14 @@ mod tests {
     fn the_default_profile_applies_when_no_profile_is_named() {
         let (offered, filter) = choose_with(&with_default("acme"), "dev", false).unwrap();
 
-        assert_eq!(offered, vec!["legacy-web01", "web-01.dev.acme.internal"]);
+        assert_eq!(
+            offered,
+            vec![
+                "legacy-web01",
+                "web-01.dev.acme.internal",
+                "api-01.dev.acme.internal"
+            ]
+        );
         assert_eq!(filter, "dev");
     }
 
@@ -200,7 +228,7 @@ mod tests {
     fn all_profiles_ignores_the_default_and_treats_every_word_as_filter() {
         let (offered, filter) = choose_with(&with_default("acme"), "home", true).unwrap();
 
-        assert_eq!(offered.len(), 4);
+        assert_eq!(offered.len(), 5);
         assert_eq!(filter, "home");
     }
 
@@ -212,6 +240,24 @@ mod tests {
         let choice = choose(&hosts, &settings, &words("garden"), false).unwrap();
 
         assert_eq!(choice, Choice::Connect(&hosts[2]));
+    }
+
+    #[test]
+    fn connects_straight_away_when_one_host_contains_every_word() {
+        let settings = parse(CONFIG);
+        let hosts = hosts();
+
+        let choice = choose(&hosts, &settings, &words("acme dev api"), false).unwrap();
+
+        assert_eq!(choice, Choice::Connect(&hosts[5]));
+    }
+
+    #[test]
+    fn offers_a_single_fuzzy_match_instead_of_connecting() {
+        let (offered, filter) = choose_with(CONFIG, "home gardn", false).unwrap();
+
+        assert_eq!(offered, vec!["nas", "garden"]);
+        assert_eq!(filter, "gardn");
     }
 
     #[test]

@@ -2,6 +2,7 @@ mod cli;
 mod config;
 mod inventory;
 mod picker;
+mod search;
 mod selection;
 mod ssh_config;
 mod sync;
@@ -49,7 +50,10 @@ fn connect(
 ) -> Result<(), Box<dyn Error>> {
     let hosts = ssh_config::hosts(&home.join(SSH_CONFIG), home)?;
     let host = match selection::choose(&hosts, settings, words, all_profiles)? {
-        Choice::Connect(host) => host,
+        Choice::Connect(host) => {
+            eprintln!("hop: ssh {}", host.name);
+            host
+        }
         Choice::Pick { hosts, filter } => {
             if !io::stdin().is_terminal() {
                 return Err("picking a host needs a terminal".into());

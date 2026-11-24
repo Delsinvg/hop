@@ -1,7 +1,9 @@
+use std::cell::RefCell;
 use std::io;
 
 use inquire::{InquireError, Select};
 
+use crate::search;
 use crate::ssh_config::Host;
 
 const QUESTION: &str = "Host";
@@ -10,9 +12,22 @@ const PAGE_SIZE: usize = 15;
 const COLUMN_GAP: &str = "  ";
 
 pub fn pick<'a>(hosts: &[&'a Host], filter: &str) -> io::Result<Option<&'a Host>> {
-    let picked = Select::new(QUESTION, labels(hosts))
+    let labels = labels(hosts);
+    let scored_query: RefCell<Option<(String, Vec<Option<i64>>)>> = RefCell::new(None);
+    let scorer = |query: &str, _: &String, _: &str, position: usize| {
+        let mut scored_query = scored_query.borrow_mut();
+        if scored_query
+            .as_ref()
+            .is_none_or(|(scored, _)| scored != query)
+        {
+            *scored_query = Some((query.to_string(), search::scores(query, &labels)));
+        }
+        scored_query.as_ref()?.1[position]
+    };
+    let picked = Select::new(QUESTION, labels.clone())
         .with_help_message(HELP)
         .with_page_size(PAGE_SIZE)
+        .with_scorer(&scorer)
         .with_starting_filter_input(filter)
         .raw_prompt();
     match picked {
@@ -22,7 +37,7 @@ pub fn pick<'a>(hosts: &[&'a Host], filter: &str) -> io::Result<Option<&'a Host>
     }
 }
 
-fn labels(hosts: &[&Host]) -> Vec<String> {
+pub fn labels(hosts: &[&Host]) -> Vec<String> {
     let name_width = hosts
         .iter()
         .map(|host| host.name.chars().count())
