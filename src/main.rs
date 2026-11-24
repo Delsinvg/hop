@@ -1,5 +1,6 @@
 mod cli;
 mod config;
+mod history;
 mod inventory;
 mod picker;
 mod search;
@@ -13,15 +14,18 @@ use std::io::{self, IsTerminal};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
 
 use cli::Cli;
 use config::Settings;
+use history::History;
 use selection::Choice;
 
 const SSH_CONFIG: &str = ".ssh/config";
 const INCLUDE_LINE: &str = "Include config.d/*";
+const HISTORY: &str = "hop/history";
 
 fn main() -> ExitCode {
     match run(Cli::parse()) {
@@ -49,12 +53,23 @@ fn connect(
     all_profiles: bool,
 ) -> Result<(), Box<dyn Error>> {
     let hosts = ssh_config::hosts(&home.join(SSH_CONFIG), home)?;
+    let history_path = history_path(home);
+    let mut history = History::load(&history_path).unwrap_or_else(|error| {
+        eprintln!(
+            "hop: ignoring the history in {}: {error}",
+            history_path.display()
+        );
+        History::default()
+    });
+    let now = unix_time();
+
     let host = match selection::choose(&hosts, settings, words, all_profiles)? {
         Choice::Connect(host) => {
             eprintln!("hop: ssh {}", host.name);
             host
         }
-        Choice::Pick { hosts, filter } => {
+        Choice::Pick { mut hosts, filter } => {
+            history.rank(&mut hosts, now);
             if !io::stdin().is_terminal() {
                 return Err("picking a host needs a terminal".into());
             }
@@ -64,7 +79,28 @@ fn connect(
             host
         }
     };
+
+    history.record(&host.name, now);
+    if let Err(error) = history.save(&history_path) {
+        eprintln!(
+            "hop: could not remember this visit in {}: {error}",
+            history_path.display()
+        );
+    }
     Err(replace_with_ssh(&host.name).into())
+}
+
+fn history_path(home: &Path) -> PathBuf {
+    env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/state"))
+        .join(HISTORY)
+}
+
+fn unix_time() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 fn sync_profiles(settings: &Settings, home: &Path) -> Result<(), Box<dyn Error>> {
