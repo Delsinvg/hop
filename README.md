@@ -93,6 +93,21 @@ Include config.d/*
 
 `hop sync` reminds you when the line is missing. It never changes your own SSH config.
 
+### Open the list with one key
+
+To get the list without typing `hop`, bind it to a key in `~/.zshrc`. With Ctrl-O:
+
+```zsh
+hop-widget() {
+  BUFFER=hop
+  zle accept-line
+}
+zle -N hop-widget
+bindkey '^O' hop-widget
+```
+
+The key runs `hop` as if you typed it, so the connection lands in your shell history and `ssh` keeps the terminal as usual. Ctrl-O replaces zsh's rarely used `accept-line-and-down-history`; pick another key if you rely on it.
+
 ## How it works
 
 ### Profiles
