@@ -43,7 +43,15 @@ acme: 34 hosts written to ~/.ssh/config.d/acme
 
 `hop` is built and tested on macOS and should work on Linux. It runs `ssh` from your `PATH`.
 
-Build it with Rust ([rustup.rs](https://rustup.rs)):
+With [Homebrew](https://brew.sh), on macOS or Linux:
+
+```sh
+brew install delsinvg/tap/hop
+```
+
+`brew upgrade hop` picks up new releases.
+
+Or build it yourself with Rust ([rustup.rs](https://rustup.rs)):
 
 ```sh
 cargo install --git https://github.com/Delsinvg/hop
